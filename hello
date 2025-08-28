@@ -1,0 +1,174 @@
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local RunService = game:GetService("RunService")
+
+-- ========== PROPER SKIBIDI GUI ==========
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "SkibidiShootGUI"
+ScreenGui.Parent = game.CoreGui
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Parent = ScreenGui
+MainFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 30)
+MainFrame.BorderSizePixel = 0
+MainFrame.Position = UDim2.new(0.5, -150, 0.5, -100)
+MainFrame.Size = UDim2.new(0, 300, 0, 200)
+MainFrame.Active = true
+MainFrame.Draggable = true
+
+-- Add rounded corners
+local UICorner = Instance.new("UICorner")
+UICorner.CornerRadius = UDim.new(0, 12)
+UICorner.Parent = MainFrame
+
+-- Add gradient
+local Gradient = Instance.new("UIGradient")
+Gradient.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 0, 127)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(0, 204, 255))
+})
+Gradient.Rotation = 45
+Gradient.Parent = MainFrame
+
+-- Title bar
+local Title = Instance.new("TextLabel")
+Title.Name = "Title"
+Title.Parent = MainFrame
+Title.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+Title.BackgroundTransparency = 0.7
+Title.BorderSizePixel = 0
+Title.Position = UDim2.new(0, 0, 0, 0)
+Title.Size = UDim2.new(1, 0, 0, 40)
+Title.Font = Enum.Font.GothamBlack
+Title.Text = "SKIBIDI NPC TERMINATOR"
+Title.TextColor3 = Color3.fromRGB(255, 255, 0)
+Title.TextSize = 18
+Title.TextStrokeColor3 = Color3.fromRGB(255, 0, 127)
+Title.TextStrokeTransparency = 0
+
+-- Close button
+local CloseButton = Instance.new("TextButton")
+CloseButton.Name = "CloseButton"
+CloseButton.Parent = Title
+CloseButton.BackgroundColor3 = Color3.fromRGB(255, 50, 50)
+CloseButton.BackgroundTransparency = 0.7
+CloseButton.BorderSizePixel = 0
+CloseButton.Position = UDim2.new(0.9, 0, 0.15, 0)
+CloseButton.Size = UDim2.new(0, 25, 0, 25)
+CloseButton.Font = Enum.Font.GothamBold
+CloseButton.Text = "X"
+CloseButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+CloseButton.TextSize = 14
+
+-- Toggle button
+local ToggleButton = Instance.new("TextButton")
+ToggleButton.Name = "ToggleButton"
+ToggleButton.Parent = MainFrame
+ToggleButton.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+ToggleButton.Position = UDim2.new(0.1, 0, 0.4, 0)
+ToggleButton.Size = UDim2.new(0.8, 0, 0.2, 0)
+ToggleButton.Font = Enum.Font.GothamBold
+ToggleButton.Text = "AUTO SHOOT: OFF"
+ToggleButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+ToggleButton.TextSize = 16
+
+-- ========== NPC SHOOTING SYSTEM ==========
+local AutoShootEnabled = false
+
+local function UpdateToggle()
+    ToggleButton.Text = AutoShootEnabled and "AUTO SHOOT: ON" or "AUTO SHOOT: OFF"
+    ToggleButton.BackgroundColor3 = AutoShootEnabled and Color3.fromRGB(0, 170, 0) or Color3.fromRGB(60, 60, 60)
+end
+
+local function getShootPart(npc)
+    return npc:FindFirstChild("Head") or npc:FindFirstChild("HumanoidRootPart") or npc:FindFirstChildWhichIsA("BasePart")
+end
+
+local function getClosestNPC()
+    local closest, dist = nil, math.huge
+    local char = LocalPlayer.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    
+    if not root then return nil end
+    
+    for _, npc in pairs(workspace.NPCs:GetDescendants()) do
+        if npc:IsA("Model") then
+            local hum = npc:FindFirstChildOfClass("Humanoid")
+            local part = getShootPart(npc)
+            if hum and hum.Health > 0 and part then
+                local d = (part.Position - root.Position).Magnitude
+                if d < dist then
+                    dist = d
+                    closest = npc
+                end
+            end
+        end
+    end
+    return closest
+end
+
+local function shootNPC(npc)
+    local tool = LocalPlayer.Character:FindFirstChildOfClass("Tool")
+    if not tool then return end
+    
+    local shootPart = getShootPart(npc)
+    if not shootPart then return end
+    
+    if tool.Name:find("shot") or tool.Name:find("airpod") then
+        -- Shotgun pattern
+        local args = {}
+        for i = 1, 8 do
+            args[i] = {}
+            for j = 1, 8 do
+                args[i][j] = {
+                    Normal = Vector3.new(),
+                    ClientHitSize = Vector3.new(),
+                    Distance = 0,
+                    Position = shootPart.Position,
+                    Instance = shootPart,
+                    Material = Enum.Material.Plastic
+                }
+            end
+        end
+        tool.Remote:FireServer(unpack(args))
+    else
+        -- Single shot
+        local args = {
+            [1] = {
+                [1] = {
+                    Normal = Vector3.new(),
+                    ClientHitSize = Vector3.new(),
+                    Distance = 0,
+                    Position = shootPart.Position,
+                    Instance = shootPart,
+                    Material = Enum.Material.Metal
+                }
+            }
+        }
+        tool.Remote:FireServer(unpack(args))
+    end
+end
+
+-- ========== CONTROLS ==========
+ToggleButton.MouseButton1Click:Connect(function()
+    AutoShootEnabled = not AutoShootEnabled
+    UpdateToggle()
+end)
+
+CloseButton.MouseButton1Click:Connect(function()
+    ScreenGui:Destroy()
+end)
+
+RunService.Heartbeat:Connect(function()
+    if AutoShootEnabled then
+        local target = getClosestNPC()
+        if target then
+            shootNPC(target)
+        end
+    end
+end)
+
+-- Initialize
+UpdateToggle()
